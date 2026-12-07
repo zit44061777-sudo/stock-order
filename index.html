@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Залишки та замовлення</title>
+  <title>Залишки та розподіл ТП</title>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -11,89 +11,115 @@
       --card: #ffffff;
       --primary: #e11d48;
       --primary-dark: #be123c;
+      --blue: #2563eb;
       --text: #1e293b;
       --muted: #64748b;
       --border: #e2e8f0;
       --accent-bg: #fff1f2;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 90px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 100px; }
     header {
-      background: #111827; color: #fff; padding: 14px 16px;
+      background: #111827; color: #fff; padding: 12px 16px;
       position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
     }
-    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    h1 { font-size: 17px; margin: 0; font-weight: 700; }
-    .meta { font-size: 12px; color: #9ca3af; margin-top: 4px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    h1 { font-size: 16px; margin: 0; font-weight: 700; }
+    .meta { font-size: 11px; color: #9ca3af; margin-top: 3px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .reps-box {
+      display: flex; align-items: center; gap: 5px; background: #1f2937;
+      padding: 5px 8px; border-radius: 8px; border: 1px solid #374151; font-size: 12px;
+    }
+    .reps-box input {
+      width: 38px; background: #111827; color: #fff; border: 1px solid #4b5563;
+      border-radius: 5px; text-align: center; font-weight: 700; font-size: 13px; padding: 2px;
+    }
     .upload-btn {
-      background: var(--primary); color: #fff; padding: 8px 12px; border-radius: 8px;
-      font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; border: none;
+      background: var(--primary); color: #fff; padding: 7px 11px; border-radius: 8px;
+      font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; border: none;
     }
     .upload-btn:hover { background: var(--primary-dark); }
     input[type="file"] { display: none; }
 
-    .controls { padding: 12px 16px 6px; max-width: 800px; margin: 0 auto; }
-    .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .controls { padding: 10px 16px 6px; max-width: 800px; margin: 0 auto; }
+    .search-row { display: flex; gap: 8px; margin-bottom: 8px; }
     .search-input {
-      flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
-      font-size: 15px; background: #fff;
+      flex: 1; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 14px; background: #fff;
     }
     .toggle-btn {
-      padding: 0 12px; border: 1px solid var(--border); border-radius: 10px;
-      background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text);
+      padding: 0 11px; border: 1px solid var(--border); border-radius: 10px;
+      background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--text); white-space: nowrap;
     }
     .toggle-btn.active { background: #1e293b; color: #fff; border-color: #1e293b; }
 
     .cats {
-      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px;
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px;
       scrollbar-width: none;
     }
     .cats::-webkit-scrollbar { display: none; }
     .cat-chip {
-      padding: 6px 12px; border-radius: 20px; background: #fff; border: 1px solid var(--border);
-      font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+      padding: 5px 11px; border-radius: 20px; background: #fff; border: 1px solid var(--border);
+      font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
     }
     .cat-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
     .list { padding: 6px 16px; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
     .item {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
       transition: 0.15s;
     }
     .item.selected { border-color: var(--primary); background: var(--accent-bg); }
     .item-info { flex: 1; min-width: 0; }
-    .item-name { font-size: 14px; font-weight: 600; line-height: 1.3; word-break: break-word; }
-    .item-sub { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .item-name { font-size: 13.5px; font-weight: 600; line-height: 1.3; word-break: break-word; }
+    .item-sub {
+      font-size: 11.5px; color: var(--muted); margin-top: 5px;
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    }
     .badge-stock { color: #059669; font-weight: 600; }
     .badge-low { color: #d97706; font-weight: 600; }
 
-    .qty-box { display: flex; align-items: center; gap: 6px; }
+    .right-col {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0;
+    }
+    .per-rep-badge {
+      background: #eff6ff; color: var(--blue); border: 1px solid #bfdbfe;
+      padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; white-space: nowrap;
+    }
+    .per-rep-badge small { font-weight: 500; opacity: 0.85; }
+
+    .qty-box { display: flex; align-items: center; gap: 4px; }
     .qty-btn {
-      width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
-      background: #fff; font-size: 18px; font-weight: 700; cursor: pointer;
+      width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
+      background: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
     }
     .qty-input {
-      width: 48px; height: 32px; text-align: center; border: 1px solid var(--border);
-      border-radius: 8px; font-size: 15px; font-weight: 600;
+      width: 42px; height: 28px; text-align: center; border: 1px solid var(--border);
+      border-radius: 7px; font-size: 14px; font-weight: 600;
     }
 
     .bottom-bar {
       position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
-      border-top: 1px solid var(--border); padding: 10px 16px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      border-top: 1px solid var(--border); padding: 8px 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
       box-shadow: 0 -4px 12px rgba(0,0,0,0.06); z-index: 20;
     }
-    .summary { font-size: 14px; font-weight: 600; }
+    .summary { font-size: 12.5px; font-weight: 600; line-height: 1.3; }
     .summary span { color: var(--primary); }
-    .actions { display: flex; gap: 8px; }
+    .actions { display: flex; gap: 6px; }
     .btn-clear {
-      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
-      background: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+      padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-split {
+      padding: 9px 11px; border-radius: 9px; border: none;
+      background: var(--blue); color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
     }
     .btn-copy {
-      padding: 10px 16px; border-radius: 10px; border: none;
-      background: #16a34a; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+      padding: 9px 12px; border-radius: 9px; border: none;
+      background: #16a34a; color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
     }
     .empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
   </style>
@@ -103,13 +129,19 @@
 <header>
   <div class="top-row">
     <div>
-      <h1>📦 Залишки на складі</h1>
+      <h1>📦 Залишки та розподіл</h1>
       <div class="meta" id="metaInfo">Завантажте файл ЗАЛИШКИ.xlsx</div>
     </div>
-    <label class="upload-btn">
-      📂 Завантажити XLSX
-      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
-    </label>
+    <div class="header-actions">
+      <div class="reps-box" title="Кількість торгових представників">
+        <span>ТП:</span>
+        <input type="number" id="repsCount" min="1" max="500" value="28" />
+      </div>
+      <label class="upload-btn">
+        📂 XLSX
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+      </label>
+    </div>
   </div>
 </header>
 
@@ -124,21 +156,35 @@
 <div class="list" id="itemsList"></div>
 
 <div class="bottom-bar">
-  <div class="summary">Позицій: <span id="selCount">0</span> | Упак.: <span id="selPacks">0</span></div>
+  <div class="summary">Поз.: <span id="selCount">0</span><br>Упак.: <span id="selPacks">0</span></div>
   <div class="actions">
     <button class="btn-clear" id="clearCartBtn">Скинути</button>
-    <button class="btn-copy" id="copyOrderBtn">📋 Копіювати</button>
+    <button class="btn-split" id="copySplitBtn">📊 Розподіл</button>
+    <button class="btn-copy" id="copyOrderBtn">📋 Замовл.</button>
   </div>
 </div>
 
 <script>
   let products = [];
-  let cart = {}; // { code: qty }
+  let cart = {};
   let activeCat = 'Всі';
   let showOnlySelected = false;
 
-  const STORAGE_KEY = 'tp_stock_data_v1';
-  const META_KEY = 'tp_stock_meta_v1';
+  const STORAGE_KEY = 'tp_stock_data_v2';
+  const META_KEY = 'tp_stock_meta_v2';
+  const REPS_KEY = 'tp_reps_count_v2';
+
+  function getRepsCount() {
+    const val = parseInt(document.getElementById('repsCount').value, 10);
+    return val > 0 ? val : 1;
+  }
+
+  function calcPerRep(stock) {
+    const reps = getRepsCount();
+    const exact = stock / reps;
+    const floorVal = Math.floor(exact);
+    return { floorVal, exact: exact.toFixed(1) };
+  }
 
   function detectCategory(name) {
     const n = name.toUpperCase();
@@ -168,7 +214,6 @@
       const rawQty = String(r[2] ?? '').replace(/\s+/g, '').replace(',', '.');
       const stock = parseFloat(rawQty);
 
-      // Пропускаємо шапку, порожні рядки, підсумковий рядок без коду/назви і нульові залишки
       if (!code || !name || isNaN(stock) || stock <= 0) continue;
       if (code.toLowerCase().includes('код')) continue;
 
@@ -182,6 +227,11 @@
     return parsed;
   }
 
+  document.getElementById('repsCount').addEventListener('input', () => {
+    localStorage.setItem(REPS_KEY, getRepsCount());
+    renderList();
+  });
+
   document.getElementById('fileInput').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -190,14 +240,14 @@
     reader.onload = (evt) => {
       const parsed = parseWorkbook(new Uint8Array(evt.target.result));
       if (!parsed.length) {
-        alert('Не знайдено товарів із залишком > 0. Перевірте формат файлу.');
+        alert('Не знайдено товарів із залишком > 0.');
         return;
       }
       products = parsed;
       cart = {};
       activeCat = 'Всі';
       const now = new Date().toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-      const metaText = `Оновлено: ${now} • Позицій в наявності: ${products.length}`;
+      const metaText = `Оновлено: ${now} • Позицій: ${products.length}`;
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
       localStorage.setItem(META_KEY, metaText);
@@ -228,22 +278,25 @@
     updateSummary();
   }
 
-  function renderList() {
-    const listEl = document.getElementById('itemsList');
+  function getFilteredProducts() {
     const query = document.getElementById('searchInput').value.trim().toLowerCase();
-
-    if (!products.length) {
-      listEl.innerHTML = `<div class="empty">Натисніть <b>«Завантажити XLSX»</b> зверху та оберіть файл <code>ЗАЛИШКИ.xlsx</code>.<br><br>Скрипт автоматично відфільтрує нульові позиції та підсумки.</div>`;
-      return;
-    }
-
-    const filtered = products.filter(p => {
+    return products.filter(p => {
       if (showOnlySelected && !cart[p.code]) return false;
       if (activeCat !== 'Всі' && p.category !== activeCat) return false;
       if (query && !p.name.toLowerCase().includes(query) && !p.code.includes(query)) return false;
       return true;
     });
+  }
 
+  function renderList() {
+    const listEl = document.getElementById('itemsList');
+
+    if (!products.length) {
+      listEl.innerHTML = `<div class="empty">Натисніть <b>«📂 XLSX»</b> зверху та оберіть файл <code>ЗАЛИШКИ.xlsx</code>.</div>`;
+      return;
+    }
+
+    const filtered = getFilteredProducts();
     if (!filtered.length) {
       listEl.innerHTML = `<div class="empty">Нічого не знайдено за поточним фільтром.</div>`;
       return;
@@ -252,20 +305,26 @@
     listEl.innerHTML = filtered.map(p => {
       const q = cart[p.code] || 0;
       const stockClass = p.stock <= 10 ? 'badge-low' : 'badge-stock';
+      const perRep = calcPerRep(p.stock);
       return `
         <div class="item ${q > 0 ? 'selected' : ''}">
           <div class="item-info">
             <div class="item-name">${p.name}</div>
             <div class="item-sub">
               <span>Код: ${p.code}</span>
-              <span class="${stockClass}">Залишок: ${p.stock} упак.</span>
+              <span class="${stockClass}">Всього: ${p.stock} уп.</span>
             </div>
           </div>
-          <div class="qty-box">
-            <button class="qty-btn" onclick="updateQty('${p.code}', ${q - 1})">−</button>
-            <input class="qty-input" type="number" min="0" value="${q || ''}" placeholder="0"
-              onchange="updateQty('${p.code}', this.value)" />
-            <button class="qty-btn" onclick="updateQty('${p.code}', ${q + 1})">+</button>
+          <div class="right-col">
+            <div class="per-rep-badge" title="Точно: ${perRep.exact} уп.">
+              На ТП: ${perRep.floorVal} уп. <small>(${perRep.exact})</small>
+            </div>
+            <div class="qty-box">
+              <button class="qty-btn" onclick="updateQty('${p.code}', ${q - 1})">−</button>
+              <input class="qty-input" type="number" min="0" value="${q || ''}" placeholder="0"
+                onchange="updateQty('${p.code}', this.value)" />
+              <button class="qty-btn" onclick="updateQty('${p.code}', ${q + 1})">+</button>
+            </div>
           </div>
         </div>
       `;
@@ -303,31 +362,60 @@
     renderAll();
   });
 
+  function copyWithFeedback(btnId, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById(btnId);
+      const orig = btn.textContent;
+      btn.textContent = '✅ Є!';
+      setTimeout(() => btn.textContent = orig, 1400);
+    });
+  }
+
+  // Копіювати обране замовлення
   document.getElementById('copyOrderBtn').addEventListener('click', () => {
     const entries = Object.entries(cart);
     if (!entries.length) {
-      alert('Спочатку оберіть хоча б одну позицію.');
+      alert('Спочатку додайте кількість у потрібні позиції.');
       return;
     }
-
+    const reps = getRepsCount();
     const lines = entries.map(([code, qty], idx) => {
       const item = products.find(p => p.code === code);
-      return `${idx + 1}. ${item ? item.name : code} — ${qty} упак.`;
+      const perRep = item ? calcPerRep(item.stock).floorVal : '-';
+      return `${idx + 1}. ${item ? item.name : code} — ${qty} уп. (склад: ${item.stock}, на ТП: ${perRep})`;
     });
 
     const totalPacks = entries.reduce((s, [, q]) => s + q, 0);
-    const text = `📦 Замовлення:\n\n${lines.join('\n')}\n\nРазом: ${entries.length} поз. (${totalPacks} упак.)`;
-
-    navigator.clipboard.writeText(text).then(() => {
-      const btn = document.getElementById('copyOrderBtn');
-      const orig = btn.textContent;
-      btn.textContent = '✅ Скопійовано!';
-      setTimeout(() => btn.textContent = orig, 1500);
-    });
+    const text = `📦 Замовлення (на ${reps} ТП):\n\n${lines.join('\n')}\n\nРазом: ${entries.length} поз. (${totalPacks} уп.)`;
+    copyWithFeedback('copyOrderBtn', text);
   });
 
-  // Відновлення збережених залишків при відкритті сторінки
+  // Копіювати суто розподіл по ТП (обрані або поточний фільтр)
+  document.getElementById('copySplitBtn').addEventListener('click', () => {
+    const reps = getRepsCount();
+    const selectedEntries = Object.entries(cart);
+    const sourceList = selectedEntries.length
+      ? selectedEntries.map(([code]) => products.find(p => p.code === code)).filter(Boolean)
+      : getFilteredProducts();
+
+    if (!sourceList.length) {
+      alert('Немає позицій для розподілу.');
+      return;
+    }
+
+    const lines = sourceList.map((item, idx) => {
+      const perRep = calcPerRep(item.stock);
+      return `${idx + 1}. ${item.name} — Всього: ${item.stock} уп. | На 1 ТП: ${perRep.floorVal} уп.`;
+    });
+
+    const text = `📊 Розподіл залишків на ${reps} ТП:\n\n${lines.join('\n')}`;
+    copyWithFeedback('copySplitBtn', text);
+  });
+
   (function init() {
+    const savedReps = localStorage.getItem(REPS_KEY);
+    if (savedReps) document.getElementById('repsCount').value = savedReps;
+
     const saved = localStorage.getItem(STORAGE_KEY);
     const meta = localStorage.getItem(META_KEY);
     if (saved) {
