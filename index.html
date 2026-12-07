@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Залишки та замовлення</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #e11d48;
+      --primary-dark: #be123c;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent-bg: #fff1f2;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 90px; }
+    header {
+      background: #111827; color: #fff; padding: 14px 16px;
+      position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    h1 { font-size: 17px; margin: 0; font-weight: 700; }
+    .meta { font-size: 12px; color: #9ca3af; margin-top: 4px; }
+    .upload-btn {
+      background: var(--primary); color: #fff; padding: 8px 12px; border-radius: 8px;
+      font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; border: none;
+    }
+    .upload-btn:hover { background: var(--primary-dark); }
+    input[type="file"] { display: none; }
+
+    .controls { padding: 12px 16px 6px; max-width: 800px; margin: 0 auto; }
+    .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .search-input {
+      flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 15px; background: #fff;
+    }
+    .toggle-btn {
+      padding: 0 12px; border: 1px solid var(--border); border-radius: 10px;
+      background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text);
+    }
+    .toggle-btn.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+
+    .cats {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .cats::-webkit-scrollbar { display: none; }
+    .cat-chip {
+      padding: 6px 12px; border-radius: 20px; background: #fff; border: 1px solid var(--border);
+      font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    }
+    .cat-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .list { padding: 6px 16px; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+    .item {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      transition: 0.15s;
+    }
+    .item.selected { border-color: var(--primary); background: var(--accent-bg); }
+    .item-info { flex: 1; min-width: 0; }
+    .item-name { font-size: 14px; font-weight: 600; line-height: 1.3; word-break: break-word; }
+    .item-sub { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .badge-stock { color: #059669; font-weight: 600; }
+    .badge-low { color: #d97706; font-weight: 600; }
+
+    .qty-box { display: flex; align-items: center; gap: 6px; }
+    .qty-btn {
+      width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+      background: #fff; font-size: 18px; font-weight: 700; cursor: pointer;
+    }
+    .qty-input {
+      width: 48px; height: 32px; text-align: center; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 15px; font-weight: 600;
+    }
+
+    .bottom-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+      border-top: 1px solid var(--border); padding: 10px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.06); z-index: 20;
+    }
+    .summary { font-size: 14px; font-weight: 600; }
+    .summary span { color: var(--primary); }
+    .actions { display: flex; gap: 8px; }
+    .btn-clear {
+      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-copy {
+      padding: 10px 16px; border-radius: 10px; border: none;
+      background: #16a34a; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="top-row">
+    <div>
+      <h1>📦 Залишки на складі</h1>
+      <div class="meta" id="metaInfo">Завантажте файл ЗАЛИШКИ.xlsx</div>
+    </div>
+    <label class="upload-btn">
+      📂 Завантажити XLSX
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+    </label>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="search-row">
+    <input type="text" id="searchInput" class="search-input" placeholder="Пошук по назві або коду..." />
+    <button id="onlySelectedBtn" class="toggle-btn">Обрані (0)</button>
+  </div>
+  <div class="cats" id="catsContainer"></div>
+</div>
+
+<div class="list" id="itemsList"></div>
+
+<div class="bottom-bar">
+  <div class="summary">Позицій: <span id="selCount">0</span> | Упак.: <span id="selPacks">0</span></div>
+  <div class="actions">
+    <button class="btn-clear" id="clearCartBtn">Скинути</button>
+    <button class="btn-copy" id="copyOrderBtn">📋 Копіювати</button>
+  </div>
+</div>
+
+<script>
+  let products = [];
+  let cart = {}; // { code: qty }
+  let activeCat = 'Всі';
+  let showOnlySelected = false;
+
+  const STORAGE_KEY = 'tp_stock_data_v1';
+  const META_KEY = 'tp_stock_meta_v1';
+
+  function detectCategory(name) {
+    const n = name.toUpperCase();
+    if (n.includes('КРИШКИ') || n.includes('СТАКАН') || n.includes('СОЛОМКА') || n.includes('УГЛЕКИСЛОТА')) return 'Розхідники';
+    if (n.includes('КОКА-КОЛА') || n.includes('COCA')) return 'Coca-Cola';
+    if (n.includes('БЕРН') || n.includes('BURN')) return 'Burn';
+    if (n.includes('МОНСТР') || n.includes('MONSTER')) return 'Monster';
+    if (n.includes('ФАНТА') || n.includes('FANTA')) return 'Fanta';
+    if (n.includes('СПРАЙТ') || n.includes('SPRITE')) return 'Sprite';
+    if (n.includes('ШВЕПС') || n.includes('SCHWEPPES')) return 'Schweppes';
+    if (n.includes('ФЮЗ') || n.includes('FUZE')) return 'FuzeTea';
+    if (n.includes('БОНАКВА') || n.includes('ДОРНА')) return 'Вода';
+    if (n.includes('CAPPY') || n.includes('НЕКТАР')) return 'Cappy';
+    return 'Інше';
+  }
+
+  function parseWorkbook(data) {
+    const wb = XLSX.read(data, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    const parsed = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const code = String(r[0] ?? '').trim();
+      const name = String(r[1] ?? '').trim();
+      const rawQty = String(r[2] ?? '').replace(/\s+/g, '').replace(',', '.');
+      const stock = parseFloat(rawQty);
+
+      // Пропускаємо шапку, порожні рядки, підсумковий рядок без коду/назви і нульові залишки
+      if (!code || !name || isNaN(stock) || stock <= 0) continue;
+      if (code.toLowerCase().includes('код')) continue;
+
+      parsed.push({
+        code,
+        name: name.replace(/\s+/g, ' '),
+        stock,
+        category: detectCategory(name)
+      });
+    }
+    return parsed;
+  }
+
+  document.getElementById('fileInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const parsed = parseWorkbook(new Uint8Array(evt.target.result));
+      if (!parsed.length) {
+        alert('Не знайдено товарів із залишком > 0. Перевірте формат файлу.');
+        return;
+      }
+      products = parsed;
+      cart = {};
+      activeCat = 'Всі';
+      const now = new Date().toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const metaText = `Оновлено: ${now} • Позицій в наявності: ${products.length}`;
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+      localStorage.setItem(META_KEY, metaText);
+      document.getElementById('metaInfo').textContent = metaText;
+      renderAll();
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  function renderCategories() {
+    const container = document.getElementById('catsContainer');
+    const cats = ['Всі', ...new Set(products.map(p => p.category))];
+    container.innerHTML = cats.map(cat => `
+      <button class="cat-chip ${cat === activeCat ? 'active' : ''}" onclick="setCategory('${cat}')">${cat}</button>
+    `).join('');
+  }
+
+  function setCategory(cat) {
+    activeCat = cat;
+    renderAll();
+  }
+
+  function updateQty(code, val) {
+    const num = Math.max(0, parseInt(val, 10) || 0);
+    if (num === 0) delete cart[code];
+    else cart[code] = num;
+    renderList();
+    updateSummary();
+  }
+
+  function renderList() {
+    const listEl = document.getElementById('itemsList');
+    const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+    if (!products.length) {
+      listEl.innerHTML = `<div class="empty">Натисніть <b>«Завантажити XLSX»</b> зверху та оберіть файл <code>ЗАЛИШКИ.xlsx</code>.<br><br>Скрипт автоматично відфільтрує нульові позиції та підсумки.</div>`;
+      return;
+    }
+
+    const filtered = products.filter(p => {
+      if (showOnlySelected && !cart[p.code]) return false;
+      if (activeCat !== 'Всі' && p.category !== activeCat) return false;
+      if (query && !p.name.toLowerCase().includes(query) && !p.code.includes(query)) return false;
+      return true;
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="empty">Нічого не знайдено за поточним фільтром.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(p => {
+      const q = cart[p.code] || 0;
+      const stockClass = p.stock <= 10 ? 'badge-low' : 'badge-stock';
+      return `
+        <div class="item ${q > 0 ? 'selected' : ''}">
+          <div class="item-info">
+            <div class="item-name">${p.name}</div>
+            <div class="item-sub">
+              <span>Код: ${p.code}</span>
+              <span class="${stockClass}">Залишок: ${p.stock} упак.</span>
+            </div>
+          </div>
+          <div class="qty-box">
+            <button class="qty-btn" onclick="updateQty('${p.code}', ${q - 1})">−</button>
+            <input class="qty-input" type="number" min="0" value="${q || ''}" placeholder="0"
+              onchange="updateQty('${p.code}', this.value)" />
+            <button class="qty-btn" onclick="updateQty('${p.code}', ${q + 1})">+</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function updateSummary() {
+    const entries = Object.entries(cart);
+    const totalPositions = entries.length;
+    const totalPacks = entries.reduce((sum, [, q]) => sum + q, 0);
+
+    document.getElementById('selCount').textContent = totalPositions;
+    document.getElementById('selPacks').textContent = totalPacks;
+    const btn = document.getElementById('onlySelectedBtn');
+    btn.textContent = `Обрані (${totalPositions})`;
+    btn.classList.toggle('active', showOnlySelected);
+  }
+
+  function renderAll() {
+    renderCategories();
+    renderList();
+    updateSummary();
+  }
+
+  document.getElementById('searchInput').addEventListener('input', renderList);
+
+  document.getElementById('onlySelectedBtn').addEventListener('click', () => {
+    showOnlySelected = !showOnlySelected;
+    renderAll();
+  });
+
+  document.getElementById('clearCartBtn').addEventListener('click', () => {
+    cart = {};
+    showOnlySelected = false;
+    renderAll();
+  });
+
+  document.getElementById('copyOrderBtn').addEventListener('click', () => {
+    const entries = Object.entries(cart);
+    if (!entries.length) {
+      alert('Спочатку оберіть хоча б одну позицію.');
+      return;
+    }
+
+    const lines = entries.map(([code, qty], idx) => {
+      const item = products.find(p => p.code === code);
+      return `${idx + 1}. ${item ? item.name : code} — ${qty} упак.`;
+    });
+
+    const totalPacks = entries.reduce((s, [, q]) => s + q, 0);
+    const text = `📦 Замовлення:\n\n${lines.join('\n')}\n\nРазом: ${entries.length} поз. (${totalPacks} упак.)`;
+
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById('copyOrderBtn');
+      const orig = btn.textContent;
+      btn.textContent = '✅ Скопійовано!';
+      setTimeout(() => btn.textContent = orig, 1500);
+    });
+  });
+
+  // Відновлення збережених залишків при відкритті сторінки
+  (function init() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    const meta = localStorage.getItem(META_KEY);
+    if (saved) {
+      products = JSON.parse(saved);
+      if (meta) document.getElementById('metaInfo').textContent = meta;
+    }
+    renderAll();
+  })();
+</script>
+</body>
+</html>
